@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Quantum-Safe Mirage | PQC Verification Field Guide &amp; pqc-check CLI | brave.new</title>
+  <meta name="description" content="Independent public-good field guide to six empirically verified post-quantum deployment failure classes, the open-source OpenSSL 4.1.0 pqc-check CLI, and the 10-question FINMA Guidance 05/2026 vendor checklist.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">brave.new</span>
+        <span class="brand-sub">Open-Source Cryptography &amp; Coding Theory Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#six-failures" class="active">Six Failure Classes</a>
+        <a href="#pqc-check">pqc-check CLI</a>
+        <a href="#inspector">Offline Scorecard</a>
+        <a href="#finma-checklist">FINMA 05/2026 Checklist</a>
+        <a href="#references">References</a>
+        <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark mode</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <p class="eyebrow">Public-Good Verification Field Guide &middot; Zero Trackers &middot; Zero External CDNs</p>
+        <h1>The Quantum-Safe Mirage: Six Ways "Post-Quantum" Products Silently Fail Verification</h1>
+        <p class="mission">
+          Between NIST's finalization of FIPS 203, 204, and 205 (13&nbsp;August 2024), the EU Coordinated Implementation Roadmap (June 2025), FINMA Guidance 05/2026 (9&nbsp;July 2026), RFC 10024 (August 2026), and NIST IR 8547 (October 2026), post-quantum cryptography became a supervisory requirement. This non-commercial technical guide documents six empirically verified ways "post-quantum" deployments fail verification and provides a zero-dependency OpenSSL 3.5+ / 4.1.0 CLI (<code>pqc-check</code>) so any board, CISO, or engineer can test authorized endpoints in 60 seconds.
+        </p>
+
+        <div class="hero-stats">
+          <div class="stat-tile">
+            <div class="stat-k">Internet Reality (arXiv:2606.16473)</div>
+            <div class="stat-v">49.3% / 0.00% / 15.70%</div>
+            <div class="stat-d">32,011 domains: hybrid KEX / PQC certs / legacy TLS 1.2</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-k">FINMA Guidance 05/2026</div>
+            <div class="stat-v">72% / 8% / Mid-2027</div>
+            <div class="stat-d">60 Swiss institutions: no measures / roadmap / board deadline</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-k">Disclosed PQC CVEs</div>
+            <div class="stat-v">5 Verified Defects</div>
+            <div class="stat-d">CVE-2026-10097, 6330, 24850, 102824 &amp; KyberSlash</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-k">Verification Hygiene</div>
+            <div class="stat-v">OpenSSL 4.1.0 &middot; 0 Deps</div>
+            <div class="stat-d">Passive handshake check, offline PEM mode, MIT / Apache-2.0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Three Questions -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Three Independent Properties Separated From Marketing</h2>
+          <p class="section-lead">
+            A single "quantum-safe" badge routinely collapses three distinct cryptographic guarantees into one checkbox. Reproducible engineering verification separates them explicitly.
+          </p>
+        </div>
+        <div class="cards-grid">
+          <article class="card">
+            <div class="card-meta"><span class="badge badge-ok">DIMENSION 1</span><span>Confidentiality</span></div>
+            <h3>HNDL Key-Exchange Protection</h3>
+            <p>
+              Can recorded ciphertexts from today be decrypted later by a Cryptographically Relevant Quantum Computer (CRQC)? Only standardized hybrid or post-quantum key establishment (RFC 10024 <code>X25519MLKEM768</code> in TLS 1.3; RFC 9370 in IKEv2) mitigates Harvest-Now-Decrypt-Later. AES-256 bulk encryption alone does not protect keys negotiated via classical ECDHE or RSA.
+            </p>
+          </article>
+          <article class="card">
+            <div class="card-meta"><span class="badge badge-warn">DIMENSION 2</span><span>Identity &amp; Integrity</span></div>
+            <h3>Authentication &amp; PKI Chains</h3>
+            <p>
+              Does the server authenticate with FIPS 204 <code>ML-DSA</code> (RFC 9881) or FIPS 205 <code>SLH-DSA</code>, or with classical RSA-2048 / ECDSA P-256? Unlike HNDL confidentiality, authentication cannot be forged retroactively, yet classical certificates and root keys remain a mandatory pre-2030/2035 migration item under NIST IR 8547 and FINMA Guidance 05/2026.
+            </p>
+          </article>
+          <article class="card">
+            <div class="card-meta"><span class="badge badge-danger">DIMENSION 3</span><span>Operational Exposure</span></div>
+            <h3>Downgrade &amp; Implementation Surface</h3>
+            <p>
+              Does the endpoint still accept legacy TLS 1.2 (incapable of ML-KEM), drop back to classical TLS behind a CDN edge, fall back silently on VPN fragmentation, or ship unpatched SIMD assembly and curve-validation defects?
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Six Verified Failure Classes -->
+    <section id="six-failures" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Six Verified Ways "Post-Quantum" Deployments Fail Verification</h2>
+          <p class="section-lead">
+            Every failure class below is grounded exclusively in peer-reviewed measurements, finalized NIST/IETF standards, official agency position papers, publicly disclosed CVEs, and open-source verification repositories.
+          </p>
+        </div>
+
+        <!-- Failure 1 -->
+        <article class="ledger-entry ledger-tightened">
+          <div class="ledger-header">
+            <h3>1. Half-Migrated TLS, Opt-In Cloud Listeners, and Open TLS 1.2 Downgrades</h3>
+            <span class="badge badge-warn">ARXIV:2606.16473 &middot; RFC 10024</span>
+          </div>
+          <p>
+            In June 2026, Dubey and Varshney (<code>arXiv:2606.16473</code>) measured <strong>32,011</strong> internet domains across banking, government, and cloud infrastructure: <strong>49.3%</strong> supported hybrid PQC key exchange, <strong>0.00%</strong> deployed hybrid or PQC certificate chains, and <strong>15.70%</strong> still negotiated legacy TLS 1.2 (concentrated in banking and government).
+          </p>
+          <div class="ledger-cols">
+            <div class="ledger-col">
+              <h4>How It Fails Quietly</h4>
+              <p>
+                Edge CDNs (Cloudflare visitor-to-edge, Azure Front Door / App Service) negotiate <code>X25519MLKEM768</code> automatically while origin hops can remain classical unless origin TLS is upgraded. On AWS Application Load Balancers, hybrid PQC requires attaching explicit PQ security policies (such as <code>ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09</code>). Meanwhile, leaving TLS 1.2 enabled lets older clients or downgrades bypass ML-KEM completely, and obsolete drafts like <code>X25519Kyber768Draft00</code> (<code>0x6399</code>) fail standards interoperability.
+              </p>
+            </div>
+            <div class="ledger-col">
+              <h4>60-Second Verification Test</h4>
+              <p>
+                Run <code>pqc-check</code> on both ingress and authorized origin/API endpoints. Confirm <code>Protocol: TLSv1.3</code>, <code>Negotiated TLS1.3 group: X25519MLKEM768</code> (RFC 10024 code point <code>0x11EC</code>), and inspect <code>downgrade.accepts_tls12</code> so legacy fallback does not negate HNDL protection.
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Failure 2 -->
+        <article class="ledger-entry">
+          <div class="ledger-header">
+            <h3>2. AES-256 Rebranding and Silent VPN Key-Exchange Fallbacks</h3>
+            <span class="badge badge-danger">SHOR VS GROVER &middot; RFC 9370</span>
+          </div>
+          <p>
+            Labeling a classical TLS or IPsec gateway "quantum-safe" because it uses <strong>AES-256</strong> confuses symmetric bulk ciphers with asymmetric key establishment. Grover's quadratic search leaves AES-256 secure; Shor's algorithm breaks classical ECDH and RSA handshakes in polynomial time, exposing the AES-256 session keys directly from recorded traffic.
+          </p>
+          <div class="ledger-cols">
+            <div class="ledger-col">
+              <h4>How It Fails Quietly</h4>
+              <p>
+                Even when VPN gateways implement IETF <strong>RFC 9242</strong> (IKE Intermediate) and <strong>RFC 9370</strong> (Multiple Key Exchanges in IKEv2 with ML-KEM), permissive "preferred" fallback profiles silently drop back to classical Diffie-Hellman upon peer misconfiguration or MTU fragmentation on larger ML-KEM payloads, keeping monitoring lights green with zero HNDL protection.
+              </p>
+            </div>
+            <div class="ledger-col">
+              <h4>60-Second Verification Test</h4>
+              <p>
+                Demand sanitized active IKEv2 Security Association logs confirming <code>IKE_INTERMEDIATE</code> + FIPS 203 ML-KEM negotiation, and verify fail-closed policy or mandatory SOC alerting when ML-KEM is disabled on a test peer.
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Failure 3 -->
+        <article class="ledger-entry ledger-refuted-conj">
+          <div class="ledger-header">
+            <h3>3. Quantum Key Distribution (QKD) and Proprietary Cryptographic Detours</h3>
+            <span class="badge badge-neutral">ANSSI &middot; BSI &middot; NCSC &middot; NSA</span>
+          </div>
+          <p>
+            In <strong>January 2024</strong>, ANSSI (France), BSI (Germany), NLNCSA (Netherlands), and the Swedish National Communications Security Authority published a joint position paper aligned with UK NCSC and US NSA guidance: QKD suffers fundamental physical and operational limits, is restricted to narrow niche point-to-point scenarios, and must not displace migration to standardized PQC.
+          </p>
+          <div class="ledger-cols">
+            <div class="ledger-col">
+              <h4>Structural Limitations Cited by Agencies</h4>
+              <p>
+                (1) QKD does <strong>not</strong> authenticate communicating endpoints (still requiring classical or PQC signatures or pre-shared keys against active MitM attacks); (2) optical attenuation forces plaintext trusted relay nodes over distance; (3) real photon detectors exhibit physical side channels; and (4) raising the quantum bit error rate (QBER) enables trivial denial-of-service. Proprietary "quantum-entropy" ciphers similarly bypass NIST FIPS 203/204/205 scrutiny.
+              </p>
+            </div>
+            <div class="ledger-col">
+              <h4>60-Second Verification Test</h4>
+              <p>
+                Require every cryptographic primitive in scope to cite finalized NIST FIPS 203, 204, 205, SP 800-208, or IETF RFC 10024 / 9881 / 9370 OIDs. Reject proprietary black-box ciphers and ensure QKD never replaces end-to-end PQC.
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Failure 4 -->
+        <article class="ledger-entry">
+          <div class="ledger-header">
+            <h3>4. Real FIPS 203, FIPS 204, and Hybrid Implementation CVEs</h3>
+            <span class="badge badge-danger">5 PUBLIC CVES (2024 TO 2026)</span>
+          </div>
+          <p>
+            Adopting standardized NIST algorithms does not prevent silent failure when SIMD assembly, monotonicity checks, compiler optimizations, or hybrid curve combiners contain bugs.
+          </p>
+          <div class="table-wrap">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Identifier</th>
+                  <th>Library &amp; Affected Versions</th>
+                  <th>Technical Root Cause</th>
+                  <th>Impact &amp; Patch</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>CVE-2026-10097</code></td>
+                  <td>wolfSSL 5.7.0 to 5.9.1 (x86_64 AVX2)</td>
+                  <td><code>mlkem_cmp_avx2</code> compared only 1,536 of 1,568 ciphertext bytes, skipping the final 32 bytes.</td>
+                  <td>Broke FO implicit rejection &amp; IND-CCA2; static key recovery (CVSS ~8.3). Fixed in wolfSSL 5.9.2 (23&nbsp;June 2026).</td>
+                </tr>
+                <tr>
+                  <td><code>CVE-2026-6330</code></td>
+                  <td>wolfSSL 5.7.4 to 5.9.1 (ARM64 NEON)</td>
+                  <td>NEON assembly instruction error left 784 of 1,568 ML-KEM ciphertext bytes unchecked.</td>
+                  <td>Undermined FO implicit rejection on ARM64 (CVSS ~6.3 to 6.5). Fixed in wolfSSL 5.9.2 (23&nbsp;June 2026).</td>
+                </tr>
+                <tr>
+                  <td><code>CVE-2026-24850</code></td>
+                  <td>RustCrypto <code>ml-dsa</code> &gt;= 0.0.4, &lt; 0.1.0-rc.4</td>
+                  <td>Regression changed <code>&lt;</code> to <code>&lt;=</code> in <code>monotonic()</code> hint-index verification.</td>
+                  <td>Accepted malformed ML-DSA signatures with duplicate hint indices (violating FIPS 204 / RFC 9881). Fixed in <code>0.1.0-rc.4</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>KyberSlash</code> / <code>CVE-2024-36405</code></td>
+                  <td>Kyber / ML-KEM C reference &amp; downstream builds</td>
+                  <td>Secret-dependent division and Clang <code>-Os</code>/<code>-O1</code> control-flow timing leaks.</td>
+                  <td>Secret key recovery in minutes to hours on Arm platforms (TCHES 2025 / CHES 2025 Best Paper). Patched via constant-time code.</td>
+                </tr>
+                <tr>
+                  <td><code>CVE-2026-102824</code></td>
+                  <td><code>russh</code> &lt; 0.63.0 (<code>hybrid_mlkem.rs</code>)</td>
+                  <td>Omitted check rejecting a 32-byte all-zero X25519 peer public key in hybrid KEX.</td>
+                  <td>Peer could force X25519 shared secret to zero, silently stripping classical defense-in-depth. Fixed in <code>russh 0.63.0</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Failure 5 -->
+        <article class="ledger-entry ledger-tightened">
+          <div class="ledger-header">
+            <h3>5. The Post-Quantum Zero-Knowledge &amp; QROM Mirage</h3>
+            <span class="badge badge-warn">SOUNDCALC AA65454 &middot; CDHZ25</span>
+          </div>
+          <p>
+            Hash-based zero-knowledge proof systems (FRI, STIR, WHIR) eliminate elliptic-curve Shor attacks, yet marketing frequently quotes classical Interactive Oracle Proof (IOP) soundness as "128-bit post-quantum security". Live data from <code>ethereum/soundcalc</code> (<code>HEAD aa65454</code>, 26&nbsp;December 2026) evaluated under <code>CDHZ25</code> (Chiesa, Di, Hu, Zheng, IACR ePrint <code>2025/2166</code>, EUROCRYPT 2026, Theorem 11.3) reveals the exact gap:
+          </p>
+          <div class="formula-box">
+            <div><strong>128b Classical IOP + 256b Hash (CDHZ25 Thm 11.3, eps &lt;= 1/2):</strong> Yields <strong>59.34 bits</strong> of proven QROM query security (generic Grover/BHT ceiling: <strong>63.65 bits</strong>).</div>
+            <div><strong>PoW Grinding Halving:</strong> Production zkVMs in <code>soundcalc aa65454</code> use 16b to 28b PoW grinding (SP1 v6.1.0, OpenVM2 v2.0.0, Pico v3.1.1, Venus v0.1.6 [111b UDR on <code>Dma</code>, 63b zkVM-wide UDR min on <code>Final</code>], ZisK v1.4.0-alpha [111b UDR on <code>Main</code>, 44b zkVM-wide UDR min on <code>Final_Compressed</code>], zkDTVM v0.8.0 [mixed: 128b UDR on <code>core</code>], Airbender). Under Grover, <code>g</code> bits of PoW add at most <code>g / 2</code> quantum query bits.</div>
+            <div><strong>True Provable Q-128 Requirement:</strong> Requires <code>lambda_rbr &gt;= 265.32</code> classical IOP bits <strong>and</strong> Merkle hash width <code>lambda_H &gt;= 398</code> bits (SHA-512 in practice, not 248-bit Poseidon2 or 256-bit SHA-256, whose <code>CDHZ25</code> Merkle extraction cap is 77.79 to 80.70 bits, distinct from the generic BHT collision ceiling of 82.67 to 85.33 bits).</div>
+          </div>
+        </article>
+
+        <!-- Failure 6 -->
+        <article class="ledger-entry ledger-refuted-conj">
+          <div class="ledger-header">
+            <h3>6. Paper-Only Governance Checklists Under FINMA 05/2026 &amp; EU DORA</h3>
+            <span class="badge badge-neutral">FINMA 05/2026 &middot; DORA &middot; NIST IR 8547</span>
+          </div>
+          <p>
+            FINMA's survey of 60 Swiss financial institutions (published in <strong>FINMA Guidance 05/2026</strong> on 9&nbsp;July 2026) found that while two-thirds expect quantum cyber risk within seven years, <strong>72%</strong> had neither planned nor implemented quantum-safe measures and only <strong>8%</strong> held a specific migration roadmap. FINMA clarified that existing rules (including <strong>FINMA Circular 2023/1</strong>) already cover quantum risk, setting an expectation for a board-approved roadmap by <strong>mid-2027</strong>, full internal and supplier cryptographic inventories, HNDL prioritization, and contractual crypto-agility. Parallel milestones apply under the <strong>EU PQC Roadmap</strong> (high-risk finance transition by end of 2030, enforced operationally through <strong>EU DORA</strong>) and <strong>NIST IR 8547</strong> (deprecation after 2030; disallowance after 2035).
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- pqc-check CLI -->
+    <section id="pqc-check" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Verify Authorized Endpoints in 60 Seconds With <code>pqc-check</code></h2>
+          <p class="section-lead">
+            <code>pqc_check.py</code> is a zero-dependency Python 3 CLI wrapping OpenSSL 3.5+ / 4.1.0 (native FIPS 203/204/205). Run strictly against endpoints, staging environments, or local PEM files you own or have authorization to test.
+          </p>
+        </div>
+
+        <div class="panel">
+          <h3 class="subhead">Quick Commands</h3>
+          <pre><code># Install OpenSSL 4.1.0 (macOS) or OpenSSL 3.5+ LTS
+brew install openssl@4
+
+# Passive handshake verification + FINMA 05/2026 summary
+python3 pqc_check.py your-authorized-host.internal:443
+
+# Machine-readable JSON for CBOM / CI pipelines
+python3 pqc_check.py your-authorized-host.internal:443 --json
+
+# Strict single-handshake mode (skip fallback probes)
+python3 pqc_check.py your-authorized-host.internal:443 --single-handshake
+
+# Offline local PEM certificate chain audit (zero network traffic)
+python3 pqc_check.py --cert /path/to/chain.pem</code></pre>
+
+          <h3 class="subhead" style="margin-top:1.25rem;">Local Self-Hosted OpenSSL 4.1.0 Verification Matrix (<code>test_pqc_check.py</code>)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Local Server (127.0.0.1, OpenSSL 4.1.0)</th>
+                  <th>Protocol &amp; Negotiated KEX</th>
+                  <th>Certificate &amp; Handshake Sig</th>
+                  <th>Handshake Bytes Read</th>
+                  <th>Verdict (Exit)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1. Legacy TLS 1.2 + RSA-2048</td>
+                  <td><code>TLSv1.2</code> &middot; <code>X25519</code> (ECDHE)</td>
+                  <td><code>rsaEncryption</code> (2048b)</td>
+                  <td>1,387 B</td>
+                  <td><span class="badge badge-danger">FAIL (2)</span></td>
+                </tr>
+                <tr>
+                  <td>2. Classical TLS 1.3 + RSA-2048</td>
+                  <td><code>TLSv1.3</code> &middot; <code>X25519</code></td>
+                  <td><code>rsaEncryption</code> (2048b)</td>
+                  <td>1,397 B</td>
+                  <td><span class="badge badge-danger">FAIL (2)</span></td>
+                </tr>
+                <tr>
+                  <td>3. Half-Migrated Hybrid TLS 1.3 + RSA-2048</td>
+                  <td><code>TLSv1.3</code> &middot; <code>X25519MLKEM768</code></td>
+                  <td><code>rsaEncryption</code> (2048b)</td>
+                  <td>2,392 B</td>
+                  <td><span class="badge badge-warn">PARTIAL (1)</span></td>
+                </tr>
+                <tr>
+                  <td>4. Full PQC TLS 1.3 + ML-DSA-65</td>
+                  <td><code>TLSv1.3</code> &middot; <code>X25519MLKEM768</code></td>
+                  <td><code>ML-DSA-65</code> (FIPS 204 Cat 3)</td>
+                  <td>10,174 B</td>
+                  <td><span class="badge badge-ok">PASS (0)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="caption">
+            All four local reference profiles are verified automatically by <code>test_pqc_check.py</code> on loopback <code>127.0.0.1</code> ephemeral ports with zero external network calls and verified zero-orphan teardown.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Offline Client-Side Scorecard Inspector -->
+    <section id="inspector" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Offline <code>pqc-check --json</code> Scorecard Inspector</h2>
+          <p class="section-lead">
+            Inspect any of the four local OpenSSL 4.1.0 reference captures below, or paste your own local <code>pqc-check --json</code> output to render a FINMA Guidance 05/2026 evidence card entirely inside your browser (zero network traffic).
+          </p>
+        </div>
+
+        <div class="panel">
+          <div class="tab-bar" role="group" aria-label="Load local OpenSSL 4.1.0 reference capture">
+            <button class="tab-btn" type="button" data-sample="tls12">1. Legacy TLS 1.2 + RSA</button>
+            <button class="tab-btn" type="button" data-sample="classic13">2. Classical TLS 1.3</button>
+            <button class="tab-btn active" type="button" data-sample="hybrid_rsa">3. Hybrid TLS 1.3 + RSA (Downgrade Open)</button>
+            <button class="tab-btn" type="button" data-sample="full_pqc">4. Full PQC (MLKEM768 + ML-DSA-65)</button>
+          </div>
+
+          <div id="scorecard-banner" class="diag-banner diag-warn" aria-live="polite"></div>
+          <div id="scorecard-metrics" class="metrics-grid"></div>
+          <div id="scorecard-notes" class="detail-box"></div>
+
+          <details class="disclosure">
+            <summary>Paste Your Own Local <code>pqc-check --json</code> Output (Processed 100% Locally)</summary>
+            <div style="margin-top:0.75rem;">
+              <label for="json-paste" class="subhead" style="display:block;">JSON Input</label>
+              <textarea id="json-paste" rows="8" style="width:100%;font-family:var(--font-mono);font-size:0.8rem;padding:0.6rem;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--bg);color:var(--ink);" spellcheck="false" placeholder="Paste JSON from: python3 pqc_check.py your-authorized-host:443 --json"></textarea>
+              <div style="margin-top:0.5rem;">
+                <button id="parse-json-btn" class="tab-btn active" type="button">Render Scorecard</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10-Question FINMA Checklist -->
+    <section id="finma-checklist" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Ten-Question FINMA Guidance 05/2026 Vendor Interrogation Checklist</h2>
+          <p class="section-lead">
+            Board- and counsel-ready procurement questions mapped directly to FINMA Guidance 05/2026 (9&nbsp;July 2026), FINMA Circular 2023/1, NIST FIPS 203/204/205, NIST IR 8547, and EU DORA. Full version in <code>FINMA_05_2026_VENDOR_CHECKLIST.md</code>.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Control Domain &amp; Anchor</th>
+                <th>Exact Proof to Demand</th>
+                <th>Red-Flag Answer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Q1</strong></td>
+                <td><strong>Negotiated TLS 1.3 KEX</strong><br><span class="row-note">FINMA 05/2026 &middot; RFC 10024 &middot; FIPS 203</span></td>
+                <td>Timestamped <code>pqc-check --json</code> on ingress &amp; origin showing <code>X25519MLKEM768</code> (<code>0x11EC</code>) + cloud LB policy name.</td>
+                <td>"AES-256-GCM makes TLS quantum-safe" or obsolete <code>Kyber768Draft00</code> or CDN-only evidence.</td>
+              </tr>
+              <tr>
+                <td><strong>Q2</strong></td>
+                <td><strong>Downgrade Surface</strong><br><span class="row-note">FINMA 05/2026 &middot; Circ. 2023/1 &middot; IR 8547</span></td>
+                <td><code>pqc-check</code> TLS 1.2 rejection evidence on sensitive APIs + % telemetry of classical fallback sessions.</td>
+                <td>Indefinite TLS 1.2 on sensitive B2B APIs or zero visibility into classical downgrade volume.</td>
+              </tr>
+              <tr>
+                <td><strong>Q3</strong></td>
+                <td><strong>Auth, PKI &amp; Code Signing</strong><br><span class="row-note">FIPS 204/205 &middot; RFC 9881 &middot; IR 8547</span></td>
+                <td><code>pqc-check --cert</code> chain audit + dated HSM/PKI/code-signing transition plan ahead of 2030.</td>
+                <td>Claiming "100% PQC TLS" over RSA-2048 certs with no HSM or root-key migration schedule.</td>
+              </tr>
+              <tr>
+                <td><strong>Q4</strong></td>
+                <td><strong>VPN &amp; WAN Hybrid KEX</strong><br><span class="row-note">RFC 9242 &middot; RFC 9370 &middot; EU Roadmap</span></td>
+                <td>Active IKEv2 SA logs showing <code>IKE_INTERMEDIATE</code> + ML-KEM and fail-closed / alerted fallback test.</td>
+                <td>"AES-256 IPsec is quantum-safe" or silent classical fallback on MTU fragmentation.</td>
+              </tr>
+              <tr>
+                <td><strong>Q5</strong></td>
+                <td><strong>Cryptographic Inventory (CBOM)</strong><br><span class="row-note">FINMA 05/2026 &middot; EU DORA</span></td>
+                <td>Versioned machine-readable CBOM / SBOM covering libraries, HSMs, certs, and sub-processors.</td>
+                <td>Generic SOC 2 / ISO 27001 letter without algorithm-level or library-level inventory.</td>
+              </tr>
+              <tr>
+                <td><strong>Q6</strong></td>
+                <td><strong>Library &amp; CVE Hygiene</strong><br><span class="row-note">Circ. 2023/1 &middot; FIPS 203/204</span></td>
+                <td>SBOM confirming patch status vs <code>CVE-2026-10097</code>, <code>6330</code>, <code>24850</code>, <code>102824</code>, and <code>KyberSlash</code> + ACVP tests.</td>
+                <td>Unaudited custom in-house ML-KEM/ML-DSA code or unknown OpenSSL/wolfSSL versions.</td>
+              </tr>
+              <tr>
+                <td><strong>Q7</strong></td>
+                <td><strong>Standards vs QKD / Proprietary</strong><br><span class="row-note">ANSSI/BSI/NCSC/NSA &middot; FIPS 203/204/205</span></td>
+                <td>Architecture mapping every primitive to NIST FIPS / IETF RFC OIDs; PQC remains mandatory even if QKD exists.</td>
+                <td>Proprietary "quantum-entropy" black-box ciphers or pitching QKD as a complete substitute for PQC.</td>
+              </tr>
+              <tr>
+                <td><strong>Q8</strong></td>
+                <td><strong>Data-at-Rest Key Wrapping</strong><br><span class="row-note">FINMA 05/2026 HNDL &middot; 10-yr retention</span></td>
+                <td>Key-hierarchy diagram showing symmetric KEKs or FIPS 203 re-wrapping for 10-year backups and archives.</td>
+                <td>"Files use AES-256" while backup DEKs remain wrapped under RSA-2048 stored alongside ciphertext.</td>
+              </tr>
+              <tr>
+                <td><strong>Q9</strong></td>
+                <td><strong>ZK / Custody QROM Rigor</strong><br><span class="row-note">CDHZ25 (2025/2166) &middot; soundcalc</span></td>
+                <td>Parameter sheet separating classical IOP bits, PoW grinding <code>g</code>, hash width <code>lambda_H</code>, and QROM query bits.</td>
+                <td>Marketing 100b to 128b classical IOP + 248b/256b hash as "128-bit post-quantum" (proves 59.34b QROM).</td>
+              </tr>
+              <tr>
+                <td><strong>Q10</strong></td>
+                <td><strong>Contractual Crypto-Agility</strong><br><span class="row-note">FINMA 05/2026 (Mid-2027) &middot; DORA</span></td>
+                <td>Binding contract schedule with dated milestones, CBOM refresh, CVE notification SLA, and verification rights.</td>
+                <td>"Best-efforts roadmap only" or billing mandatory FIPS 203/204/205 hygiene as an unpriced add-on.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary References -->
+    <section id="references" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Primary Sources &amp; Standards</h2>
+          <p class="section-lead">
+            All empirical measurements, vulnerability identifiers, and regulatory timelines cited on this page correspond directly to published primary documents.
+          </p>
+        </div>
+        <div class="detail-box">
+          <ol style="margin:0;padding-left:1.35rem;font-size:0.88rem;line-height:1.65;">
+            <li><strong>FINMA Guidance 05/2026</strong> (<em>Aufsichtsmitteilung 05/2026: Quantum Computing</em>), 9&nbsp;July 2026; and <strong>FINMA Circular 2023/1</strong> (<em>Operational risks and resilience - banks</em>), in force 1&nbsp;January 2024.</li>
+            <li><strong>NIST FIPS 203</strong> (ML-KEM), <strong>FIPS 204</strong> (ML-DSA), and <strong>FIPS 205</strong> (SLH-DSA), 13&nbsp;August 2024; <strong>NIST IR 8547</strong> (<em>Transition to Post-Quantum Cryptography Standards</em>), Initial Draft November 2024, Final October 2026.</li>
+            <li><strong>IETF RFC 10024</strong> (PQ/T Hybrid Key Agreement Mechanisms for TLS 1.3, August 2026), <strong>RFC 9881</strong> (X.509 Algorithm Identifiers for ML-DSA), <strong>RFC 9242</strong> and <strong>RFC 9370</strong> (Multiple Key Exchanges in IKEv2).</li>
+            <li>Vanishka Mohan Dubey and Gaurav Varshney, <em>Measurement Study of Post-Quantum Readiness of Internet: 2026</em>, <code>arXiv:2606.16473</code>, June 2026.</li>
+            <li>ANSSI, BSI, NLNCSA, and Swedish National Communications Security Authority, <em>Position Paper on Quantum Key Distribution</em>, January 2024; UK NCSC QKD White Paper; US NSA QKD Guidance.</li>
+            <li>European Commission / NIS Cooperation Group, <em>Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography</em>, June 2025; Regulation (EU) 2022/2554 (<strong>DORA</strong>).</li>
+            <li>Public CVE Advisories: <code>CVE-2026-10097</code> &amp; <code>CVE-2026-6330</code> (wolfSSL 5.9.2, 23&nbsp;June 2026); <code>CVE-2026-24850</code> (RustCrypto <code>ml-dsa 0.1.0-rc.4</code>); <code>CVE-2026-102824</code> (<code>russh 0.63.0</code>); Bernstein et al., <em>KyberSlash</em>, <em>IACR TCHES 2025</em> Issue 2 (CHES 2025 Best Paper) &amp; <code>CVE-2024-36405</code>.</li>
+            <li>Chiesa, Di, Hu, and Zheng (<code>CDHZ25</code>), <em>How to Prove Post-Quantum Security for Succinct Non-Interactive Reductions</em>, IACR ePrint <code>2025/2166</code> (EUROCRYPT 2026); Ethereum Foundation <code>ethereum/soundcalc</code> (<code>HEAD aa65454</code>, 26&nbsp;December 2026).</li>
+            <li>OpenSSL Project: <strong>OpenSSL 3.5.0 LTS</strong> (8&nbsp;April 2025) and <strong>OpenSSL 4.1.0</strong> (23&nbsp;October 2026).</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>brave.new</strong> &middot; Independent Public-Good Cryptography Verification Utility
+      </div>
+      <div>
+        Code: MIT OR Apache-2.0 &middot; Field Guide &amp; Checklist: CC-BY-4.0 &middot; Zero Cookies &middot; Zero Trackers
+      </div>
+    </div>
+  </footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var SAMPLES = {
+      tls12: {
+        verdict: "FAIL",
+        verdict_summary: "Legacy TLSv1.2 + Classical KEX + Classical Cert",
+        target: { host: "127.0.0.1", port: 52550 },
+        handshake: { protocol: "TLSv1.2", cipher: "ECDHE-RSA-AES256-GCM-SHA384", kex_group: "X25519", kex_classification: "CLASSICAL_PFS", peer_sig_type: "rsa_pss_rsae_sha256", bytes_read: 1387 },
+        finma_05_2026_evidence: {
+          hndl_key_exchange_protection: "UNPROTECTED_CLASSICAL",
+          authentication_protection: "CLASSICAL_AUTH_ONLY",
+          downgrade_surface: "TLS12_DOWNGRADE_OPEN",
+          notes: [
+            "HNDL confidentiality: NOT PROTECTED (TLSv1.2, KEX=X25519). Recorded traffic is exposed to Harvest-Now-Decrypt-Later under FINMA Guidance 05/2026.",
+            "Authentication: Classical certificate (rsaEncryption, 2048 bit). Document in FINMA 05/2026 cryptographic inventory and roadmap (due mid-2027).",
+            "Downgrade surface: Server negotiates legacy TLS 1.2 (which cannot negotiate ML-KEM)."
+          ]
+        }
+      },
+      classic13: {
+        verdict: "FAIL",
+        verdict_summary: "Classical KEX + Classical Cert",
+        target: { host: "127.0.0.1", port: 52552 },
+        handshake: { protocol: "TLSv1.3", cipher: "TLS_AES_256_GCM_SHA384", kex_group: "X25519", kex_classification: "CLASSICAL_PFS", peer_sig_type: "rsa_pss_rsae_sha256", bytes_read: 1397 },
+        finma_05_2026_evidence: {
+          hndl_key_exchange_protection: "UNPROTECTED_CLASSICAL",
+          authentication_protection: "CLASSICAL_AUTH_ONLY",
+          downgrade_surface: "CLASSICAL_TLS13_FALLBACK_ONLY",
+          notes: [
+            "HNDL confidentiality: NOT PROTECTED (TLSv1.3, KEX=X25519). Enable RFC 10024 X25519MLKEM768.",
+            "Authentication: Classical certificate (rsaEncryption, 2048 bit).",
+            "Downgrade surface: TLS 1.2 rejected; only classical TLS 1.3 offered."
+          ]
+        }
+      },
+      hybrid_rsa: {
+        verdict: "PARTIAL",
+        verdict_summary: "Hybrid PQC KEX, Classical RSA Auth",
+        target: { host: "127.0.0.1", port: 52556 },
+        handshake: { protocol: "TLSv1.3", cipher: "TLS_AES_256_GCM_SHA384", kex_group: "X25519MLKEM768", kex_classification: "HYBRID_PQC", peer_sig_type: "rsa_pss_rsae_sha256", bytes_read: 2392 },
+        finma_05_2026_evidence: {
+          hndl_key_exchange_protection: "PROTECTED_HYBRID_FIPS203",
+          authentication_protection: "CLASSICAL_AUTH_ONLY",
+          downgrade_surface: "TLS12_DOWNGRADE_OPEN",
+          notes: [
+            "HNDL confidentiality: Negotiated X25519MLKEM768 (RFC 10024 / NIST FIPS 203) protects recorded TLS 1.3 session transcripts against retrospective quantum decryption.",
+            "Authentication: Classical certificate (rsaEncryption, 2048 bit). Acceptable for short-lived public WebPKI while CA PQC chains mature, but document in your FINMA 05/2026 inventory and roadmap.",
+            "Downgrade surface: Server STILL ACCEPTS legacy TLS 1.2 (which cannot negotiate ML-KEM). Disable TLS 1.2 on sensitive financial endpoints."
+          ]
+        }
+      },
+      full_pqc: {
+        verdict: "PASS",
+        verdict_summary: "Hybrid PQC KEX + FIPS 204/205 ML-DSA-65 Auth",
+        target: { host: "127.0.0.1", port: 52562 },
+        handshake: { protocol: "TLSv1.3", cipher: "TLS_AES_256_GCM_SHA384", kex_group: "X25519MLKEM768", kex_classification: "HYBRID_PQC", peer_sig_type: "mldsa65", bytes_read: 10174 },
+        finma_05_2026_evidence: {
+          hndl_key_exchange_protection: "PROTECTED_HYBRID_FIPS203",
+          authentication_protection: "PQC_VERIFIED_CHAIN",
+          downgrade_surface: "STRICT_PQC_ONLY",
+          notes: [
+            "HNDL confidentiality: Negotiated X25519MLKEM768 (RFC 10024 / NIST FIPS 203) protects recorded TLS 1.3 session transcripts against retrospective quantum decryption.",
+            "Authentication: Leaf and presented chain use standardized FIPS 204 signatures (ML-DSA-65, handshake=mldsa65).",
+            "Downgrade surface: Strict PQC-only TLS 1.3 enforced (both TLS 1.2 and classical-only TLS 1.3 rejected)."
+          ]
+        }
+      }
+    };
+
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function clsForVerdict(v) {
+      if (v === "PASS") return { banner: "diag-ok", badge: "badge-ok", val: "val-ok" };
+      if (v === "PARTIAL") return { banner: "diag-warn", badge: "badge-warn", val: "val-warn" };
+      return { banner: "diag-danger", badge: "badge-danger", val: "val-danger" };
+    }
+
+    function renderReport(data) {
+      var banner = document.getElementById("scorecard-banner");
+      var metrics = document.getElementById("scorecard-metrics");
+      var notesBox = document.getElementById("scorecard-notes");
+      var verdict = data.verdict || "UNKNOWN";
+      var style = clsForVerdict(verdict);
+      var hs = data.handshake || {};
+      var ev = data.finma_05_2026_evidence || {};
+      var tgt = data.target ? (data.target.host + ":" + data.target.port) : (data.source_file || "local");
+
+      banner.className = "diag-banner " + style.banner;
+      banner.innerHTML =
+        '<div class="diag-head">' +
+        '<span class="badge ' + style.badge + '">' + esc(verdict) + '</span>' +
+        '<strong>' + esc(data.verdict_summary || "") + '</strong>' +
+        '<span class="mono" style="margin-left:auto;">' + esc(tgt) + '</span>' +
+        '</div>';
+
+      var hndlCls =
+        (ev.hndl_key_exchange_protection === "PROTECTED_HYBRID_FIPS203" ||
+         ev.hndl_key_exchange_protection === "PROTECTED_PURE_FIPS203")
+          ? "val-ok"
+          : (ev.hndl_key_exchange_protection === "NOT_APPLICABLE_STATIC_CERT" ? "" : "val-danger");
+      var authCls = ev.authentication_protection === "PQC_VERIFIED_CHAIN" ? "val-ok" : "val-warn";
+      var dgCls =
+        ev.downgrade_surface === "STRICT_PQC_ONLY"
+          ? "val-ok"
+          : (ev.downgrade_surface === "TLS12_DOWNGRADE_OPEN"
+             ? "val-danger"
+             : ((ev.downgrade_surface === "NOT_APPLICABLE_STATIC_CERT" || ev.downgrade_surface === "NOT_TESTED")
+                ? ""
+                : "val-warn"));
+
+      metrics.innerHTML =
+        '<div class="metric-card">' +
+          '<div class="metric-label">HNDL Key Exchange</div>' +
+          '<div class="metric-val ' + hndlCls + '" style="font-size:1.05rem;">' + esc(hs.kex_group || "N/A") + '</div>' +
+          '<div class="metric-sub">' + esc(hs.protocol || "Static PEM") + ' &middot; ' + esc(ev.hndl_key_exchange_protection || "") + '</div>' +
+        '</div>' +
+        '<div class="metric-card">' +
+          '<div class="metric-label">Authentication</div>' +
+          '<div class="metric-val ' + authCls + '" style="font-size:1.05rem;">' + esc(hs.peer_sig_type || "PEM") + '</div>' +
+          '<div class="metric-sub">' + esc(ev.authentication_protection || "") + '</div>' +
+        '</div>' +
+        '<div class="metric-card">' +
+          '<div class="metric-label">Downgrade Surface</div>' +
+          '<div class="metric-val ' + dgCls + '" style="font-size:1.05rem;">' + esc(ev.downgrade_surface || "N/A") + '</div>' +
+          '<div class="metric-sub">Server flight: ' + esc(hs.bytes_read != null ? (hs.bytes_read + " B read") : "offline") + '</div>' +
+        '</div>';
+
+      var items = (ev.notes || []).map(function (n) {
+        return "<li>" + esc(n) + "</li>";
+      }).join("");
+      notesBox.innerHTML =
+        '<div class="subhead">FINMA Guidance 05/2026 Evidence Notes</div>' +
+        '<ul style="margin:0;padding-left:1.25rem;font-size:0.86rem;line-height:1.55;">' + items + '</ul>';
+    }
+
+    var buttons = document.querySelectorAll("[data-sample]");
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener("click", function (ev) {
+        var key = ev.currentTarget.getAttribute("data-sample");
+        for (var j = 0; j < buttons.length; j++) {
+          buttons[j].classList.remove("active");
+        }
+        ev.currentTarget.classList.add("active");
+        renderReport(SAMPLES[key]);
+      });
+    }
+
+    document.getElementById("parse-json-btn").addEventListener("click", function () {
+      var raw = document.getElementById("json-paste").value.trim();
+      if (!raw) return;
+      try {
+        var parsed = JSON.parse(raw);
+        for (var j = 0; j < buttons.length; j++) {
+          buttons[j].classList.remove("active");
+        }
+        renderReport(parsed);
+      } catch (err) {
+        var banner = document.getElementById("scorecard-banner");
+        banner.className = "diag-banner diag-danger";
+        banner.innerHTML = '<div class="diag-head"><span class="badge badge-danger">PARSE ERROR</span><strong>Invalid JSON pasted: ' + esc(err.message) + '</strong></div>';
+      }
+    });
+
+    var themeBtn = document.getElementById("theme-toggle");
+    themeBtn.addEventListener("click", function () {
+      var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (isDark) {
+        document.documentElement.removeAttribute("data-theme");
+        themeBtn.textContent = "Dark mode";
+        themeBtn.setAttribute("aria-pressed", "false");
+      } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+        themeBtn.textContent = "Light mode";
+        themeBtn.setAttribute("aria-pressed", "true");
+      }
+    });
+
+    renderReport(SAMPLES.hybrid_rsa);
+  })();
+  </script>
+</body>
+</html>
